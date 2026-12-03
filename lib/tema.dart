@@ -28,6 +28,8 @@ const configAcconti = ConfigTk(
   accento: accento,
   accentoScuro: accentoScuro,
   simbolo: simboloAcconti,
+  logoOriginale: logoIcona,
+  avvioColorato: true,
   manifestUrl:
       'https://dl.dropboxusercontent.com/scl/fi/gb365e70riuca44x375nr/acconti-version.json?rlkey=9c0e15c0qhntc0ls84nmmpdyd',
 );
