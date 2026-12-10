@@ -1,5 +1,5 @@
 // Google Drive dell'utente: tk-acconti usa lo spazio riservato alle app (appDataFolder) o una cartella del Drive
-// creata dalle app TK. Stesso progetto Google di tk-note e tk-clienti: si leggono e si scrivono SOLO i file
+// creata da tk-acconti. Progetto Google tutto suo (tk-acconti), separato da tk-note e tk-clienti: si leggono e si scrivono SOLO i file
 // «acconti-dati-» e la propria scelta della cartella, mai gli altri file dell'utente o delle altre app.
 import 'dart:convert';
 import 'dart:io';
@@ -13,13 +13,13 @@ import 'sincro_drive.dart';
 
 const appDrive = 'tk-acconti';
 const _permesso = ['https://www.googleapis.com/auth/drive.appdata'];
-// in più, per la cartella scelta nel Drive: il permesso leggero vede solo i file e le cartelle create dalle app TK
-// dello stesso progetto Google, mai gli altri file dell'utente
+// in più, per la cartella scelta nel Drive: il permesso leggero vede solo i file e le cartelle create da tk-acconti
+// (telefoni e computer, stesso progetto Google), mai gli altri file dell'utente
 const _permessoCartella = [..._permesso, 'https://www.googleapis.com/auth/drive.file'];
 const _tipoCartella = 'application/vnd.google-apps.folder';
-// client «Web» del progetto comune (serve ad Android) e client iPhone di tk-acconti
-const _web = '745771690031-vg4pp9ulm09r7tcj3klp2aupig44up0p.apps.googleusercontent.com';
-const _iphone = '745771690031-km0u198i89l4l0g6kj2jr7nl7qkbnpci.apps.googleusercontent.com';
+// client «Web» del progetto tk-acconti (serve ad Android) e client iPhone di tk-acconti
+const _web = '707814190533-00eojgv0bnv82tjepm2nln03j450o4sk.apps.googleusercontent.com';
+const _iphone = '707814190533-27i6s5jd1vqr71qqd0tnkfp20vooci3q.apps.googleusercontent.com';
 
 SincroAcconti sincroDrive(Directory temp, [Drive? d]) =>
     SincroAcconti(archivio, impostazioni, d ?? Drive.scelta(), impostazioni.dispositivo, temp);
@@ -112,7 +112,7 @@ class AccessoGoogle {
   }
 }
 
-/// Una cartella del Drive dell'utente creata dalle app TK.
+/// Una cartella del Drive dell'utente creata da tk-acconti.
 class CartellaDrive {
   CartellaDrive(this.id, this.nome);
   final String id, nome;
@@ -222,7 +222,7 @@ class Drive implements Nuvola {
 
   // ── la cartella dei dati nel Drive dell'utente ──
 
-  /// Le cartelle create dalle app TK (col permesso leggero si vedono solo quelle), per nome.
+  /// Le cartelle create da tk-acconti (col permesso leggero si vedono solo quelle), per nome.
   Future<List<CartellaDrive>> cartelle() async {
     final out = <CartellaDrive>[];
     String? pagina;

@@ -5,7 +5,7 @@
 	<key>NSFaceIDUsageDescription</key>
 	<string>Sblocca tk-acconti con il volto</string>
 	<key>GIDClientID</key>
-	<string>745771690031-km0u198i89l4l0g6kj2jr7nl7qkbnpci.apps.googleusercontent.com</string>
+	<string>707814190533-27i6s5jd1vqr71qqd0tnkfp20vooci3q.apps.googleusercontent.com</string>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>
@@ -13,7 +13,7 @@
 			<string>Editor</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
-				<string>com.googleusercontent.apps.745771690031-km0u198i89l4l0g6kj2jr7nl7qkbnpci</string>
+				<string>com.googleusercontent.apps.707814190533-27i6s5jd1vqr71qqd0tnkfp20vooci3q</string>
 			</array>
 		</dict>
 	</array>

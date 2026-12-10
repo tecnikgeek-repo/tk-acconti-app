@@ -103,7 +103,7 @@ class SincroAcconti {
     return ancora;
   }
 
-  /// Elimina quello che tk-acconti tiene online (solo i suoi file: lo spazio è comune con le altre app TK).
+  /// Elimina quello che tk-acconti tiene online (solo i suoi file: lo spazio è quello di tk-acconti su telefoni e computer).
   Future<void> svuota() async {
     for (final f in await nuvola.elenco()) {
       if (f.nome.startsWith(prefissoFile)) await nuvola.elimina(f);

@@ -1,5 +1,5 @@
 // «Dove salvare i dati»: la cartella del Google Drive dove l'app sincronizza, da creare o da scegliere fra quelle
-// create dalle app TK. Copiato da tk-clienti-app (lib/schermate/cartella_drive.dart): stessa logica, stessa scelta
+// create da tk-acconti (progetto Google suo, separato da tk-note e tk-clienti). Nato da tk-clienti-app (lib/schermate/cartella_drive.dart): stessa logica, stessa scelta
 // comune nello spazio Google (coppia-cartella-tk-acconti.json), la seguono da soli telefoni e computer.
 import 'package:flutter/material.dart';
 
@@ -190,7 +190,7 @@ class _SceltaState extends State<_Scelta> {
             const SizedBox(height: 6),
             Text(
                 'Una cartella del tuo Google Drive, la stessa su tutti i telefoni e i computer collegati. '
-                '${widget.app} vede solo le cartelle create dalle app TK, mai gli altri tuoi file.',
+                '${widget.app} vede solo le cartelle create da tk-acconti, mai gli altri tuoi file.',
                 style: const TextStyle(color: grigio500, fontSize: 13, fontWeight: FontWeight.w600)),
             const SizedBox(height: 12),
             BottoneTk(testo: 'Crea una cartella nuova', icona: Icons.create_new_folder_rounded, onTap: _nuova),
