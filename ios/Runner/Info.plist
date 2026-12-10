@@ -4,6 +4,19 @@
 <dict>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Sblocca tk-acconti con il volto</string>
+	<key>GIDClientID</key>
+	<string>745771690031-km0u198i89l4l0g6kj2jr7nl7qkbnpci.apps.googleusercontent.com</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>com.googleusercontent.apps.745771690031-km0u198i89l4l0g6kj2jr7nl7qkbnpci</string>
+			</array>
+		</dict>
+	</array>
 	<key>LSApplicationQueriesSchemes</key>
 	<array>
 		<string>whatsapp</string>

@@ -1,8 +1,10 @@
-// Impostazioni di tk-acconti: sito e password della sincronizzazione, PIN, impronta.
-// Al primo avvio dopo l'aggiornamento recupera quelle salvate dalla versione Kotlin
-// (SharedPreferences «tk_sync» e DataStore «tk_acconti_sicurezza»), così non si deve reinserire niente.
+// Impostazioni di tk-acconti: Google Drive, PIN, impronta.
+// Al primo avvio dopo l'aggiornamento dalla versione Kotlin recupera PIN e impronta
+// (DataStore «tk_acconti_sicurezza»), così non si deve reinserire niente.
+// Dalla 2.3.0 la sincronizzazione col sito non c'è più: indirizzo e password salvati si cancellano.
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
@@ -10,54 +12,103 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-class Impostazioni {
+import 'sincro_drive.dart';
+
+class Impostazioni implements MemoriaSincro {
   Impostazioni._(this._p, this._sicuro);
 
   final SharedPreferences _p;
   final FlutterSecureStorage _sicuro;
 
-  String sito = '';
-  String password = '';
   String _pinHash = '';
+
+  /// Vero se su questo telefono c'era la sincronizzazione col sito (tolta nella 2.3.0): si avvisa una volta.
+  bool sitoTolto = false;
 
   static Future<Impostazioni> carica({FlutterSecureStorage? sicuro}) async {
     final i = Impostazioni._(await SharedPreferences.getInstance(), sicuro ?? const FlutterSecureStorage());
     if (!(i._p.getBool('migrato') ?? false)) await i._recuperaVecchie();
-    i.sito = i._p.getString('sito') ?? '';
-    i.password = await i._sicuro.read(key: 'password_sito') ?? '';
+    await i._togliSito();
     i._pinHash = await i._sicuro.read(key: 'pin_hash') ?? '';
     return i;
   }
 
-  int get syncUltima => _p.getInt('sync_ultima') ?? 0;
-  String get syncEsito => _p.getString('sync_esito') ?? '';
   bool get biometria => _p.getBool('biometria') ?? false;
   bool get haPin => _pinHash.isNotEmpty;
 
-  Future<void> salvaSync(String nuovoSito, String nuovaPassword) async {
-    var s = nuovoSito.trim();
-    while (s.endsWith('/')) {
-      s = s.substring(0, s.length - 1);
-    }
-    sito = s;
-    password = nuovaPassword.trim();
-    await _p.setString('sito', sito);
-    await _sicuro.write(key: 'password_sito', value: password);
-  }
-
-  /// Ferma la sincronizzazione: cancella indirizzo, password ed esito (i dati restano sul telefono e sul sito).
-  Future<void> disattivaSync() async {
-    sito = '';
-    password = '';
+  /// La sincronizzazione col plugin del sito non c'è più: si cancellano indirizzo, password ed esito.
+  Future<void> _togliSito() async {
+    if (_p.getBool('sito_tolto') ?? false) return;
+    sitoTolto = (_p.getString('sito') ?? '').isNotEmpty;
     for (final k in ['sito', 'sync_ultima', 'sync_esito']) {
       await _p.remove(k);
     }
-    await _sicuro.delete(key: 'password_sito');
+    try {
+      await _sicuro.delete(key: 'password_sito');
+    } catch (_) {}
+    await _p.setBool('sito_tolto', true);
   }
 
-  Future<void> salvaEsitoSync(int quando, String esito) async {
-    await _p.setInt('sync_ultima', quando);
-    await _p.setString('sync_esito', esito);
+  void avvisoSitoVisto() => sitoTolto = false;
+
+  // ───────────────────────── Google Drive ─────────────────────────
+
+  /// Nome di questo dispositivo nello spazio Google (a caso, creato la prima volta).
+  String get dispositivo {
+    var d = _p.getString('dispositivo') ?? '';
+    if (d.isEmpty) {
+      final r = Random.secure();
+      d = [for (var i = 0; i < 8; i++) r.nextInt(256).toRadixString(16).padLeft(2, '0')].join();
+      _p.setString('dispositivo', d);
+    }
+    return d;
+  }
+
+  /// Email dell'account Google collegato.
+  String get driveAccount => _p.getString('drive_account') ?? '';
+  Future<void> impostaDriveAccount(String a) => _p.setString('drive_account', a);
+
+  /// La cartella scelta nel Drive (id e nome); vuota = lo spazio nascosto riservato alle app.
+  String get driveCartella => _p.getString('drive_cartella') ?? '';
+  String get driveCartellaNome => _p.getString('drive_cartella_nome') ?? '';
+  Future<void> impostaDriveCartella(String id, String nome) async {
+    await _p.setString('drive_cartella', id);
+    await _p.setString('drive_cartella_nome', nome);
+    await salvaDriveLetti(const {}, ''); // nella cartella nuova si riscrive e si rilegge tutto
+  }
+
+  /// Vero = Google Drive collegato.
+  bool get drive => _p.getBool('drive') ?? false;
+  int get ultimaSync => _p.getInt('drive_ultima') ?? 0;
+  int get altriDispositivi => _p.getInt('drive_altri') ?? 0;
+  int get ultimoAltri => _p.getInt('drive_ultimo_altri') ?? 0;
+
+  Future<void> impostaDrive(bool si, {String account = ''}) async {
+    await _p.setBool('drive', si);
+    await _p.setString('drive_account', si ? account : '');
+    await salvaDriveLetti(const {}, '');
+  }
+
+  Future<void> impostaEsitoDrive(int ultima, int altri, int ultimoAltri) async {
+    await _p.setInt('drive_ultima', ultima);
+    await _p.setInt('drive_altri', altri);
+    await _p.setInt('drive_ultimo_altri', ultimoAltri);
+  }
+
+  @override
+  Map<String, int> get driveLetti {
+    final t = _p.getString('drive_letti');
+    if (t == null) return {};
+    return {for (final e in (jsonDecode(t) as Map).entries) '${e.key}': (e.value as num).toInt()};
+  }
+
+  @override
+  String get driveImpronta => _p.getString('drive_impronta') ?? '';
+
+  @override
+  Future<void> salvaDriveLetti(Map<String, int> letti, String impronta) async {
+    await _p.setString('drive_letti', jsonEncode(letti));
+    await _p.setString('drive_impronta', impronta);
   }
 
   // ── PIN: si salva solo l'impronta SHA-256, come prima (il vecchio PIN resta valido) ──
@@ -85,16 +136,6 @@ class Impostazioni {
     try {
       if (Platform.isAndroid) {
         final files = await getApplicationSupportDirectory(); // /data/user/0/<pacchetto>/files
-        final cartellaApp = files.parent.path;
-        final xml = File('$cartellaApp/shared_prefs/tk_sync.xml');
-        if (xml.existsSync()) {
-          final v = leggiSharedPreferencesXml(xml.readAsStringSync());
-          if ((v['sito'] ?? '').isNotEmpty) await _p.setString('sito', v['sito']!);
-          if ((v['password'] ?? '').isNotEmpty) await _sicuro.write(key: 'password_sito', value: v['password']!);
-          final ultima = int.tryParse(v['ultima'] ?? '');
-          if (ultima != null) await _p.setInt('sync_ultima', ultima);
-          if ((v['esito'] ?? '').isNotEmpty) await _p.setString('sync_esito', v['esito']!);
-        }
         final pb = File('${files.path}/datastore/tk_acconti_sicurezza.preferences_pb');
         if (pb.existsSync()) {
           final v = leggiDataStore(pb.readAsBytesSync());

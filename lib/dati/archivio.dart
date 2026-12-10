@@ -1,6 +1,7 @@
 // Archivio di tk-acconti: legge tutto in memoria (pochi dati), scrive sul database e avvisa lo schermo.
-// Le regole sono quelle della versione Kotlin (AccontiRepository): uid per il sito, tracce delle eliminazioni,
-// segnalatori copiati nei progetti, unione col documento del sito.
+// Le regole sono quelle della versione Kotlin (AccontiRepository): uid stabili, tracce delle eliminazioni,
+// segnalatori copiati nei progetti. Con Google Drive il documento di ogni dispositivo si unisce agli altri
+// (sincro_drive.dart) e il risultato si applica qui.
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -18,7 +19,7 @@ class Archivio extends ChangeNotifier {
   List<SegnalatoreConProgetti> segnalatori = const [];
   bool pronto = false;
 
-  /// Chiamata a ogni modifica locale: l'app la usa per programmare la sincronizzazione col sito.
+  /// Chiamata a ogni modifica locale: l'app la usa per programmare la sincronizzazione con Google Drive.
   VoidCallback? onModifica;
 
   // ───────────────────────── lettura ─────────────────────────
@@ -363,15 +364,26 @@ class Archivio extends ChangeNotifier {
     return clientiJ.length;
   }
 
-  // ───────────────────────── sincronizzazione col sito ─────────────────────────
+  // ───────────────────────── sincronizzazione con Google Drive ─────────────────────────
 
-  /// Documento da mandare al sito: { "dati": { clienti, segnalatori, eliminati } } con uid e updatedAt.
-  Future<String> documentoPerSito() async {
+  /// Le tracce delle eliminazioni (una per scheda, la più recente).
+  Future<List<Map<String, Object?>>> tracce() async {
+    final out = <String, Map<String, Object?>>{};
+    for (final e in await db.query('eliminati')) {
+      final k = '${e['tipo']}:${e['uid']}';
+      final at = (e['at'] as num?)?.toInt() ?? 0;
+      if (at > ((out[k]?['at'] as int?) ?? -1)) out[k] = {'tipo': e['tipo'], 'id': e['uid'], 'at': at};
+    }
+    return out.values.toList();
+  }
+
+  /// I dati di questo dispositivo: { clienti (con «siti» e «acconti»), segnalatori, eliminati } con uid e updatedAt.
+  /// Stesso formato che usava il sito, così i backup e i dati di prima restano leggibili.
+  Map<String, dynamic> documento(List<Map<String, Object?>> eliminati) {
     final uidSegnalatore = {for (final s in segnalatori) s.segnalatore.id: s.segnalatore.uid};
-    final eliminati = await db.query('eliminati');
-    final dati = {
+    return {
       'clienti': [
-        for (final cc in [...clienti]..sort((a, b) => a.cliente.id.compareTo(b.cliente.id)))
+        for (final cc in [...clienti]..sort((a, b) => a.cliente.uid.compareTo(b.cliente.uid)))
           {
             'id': cc.cliente.uid,
             'nome': cc.cliente.nome,
@@ -423,19 +435,14 @@ class Archivio extends ChangeNotifier {
             'updatedAt': s.segnalatore.updatedAt,
           }
       ],
-      'eliminati': [
-        for (final e in eliminati) {'tipo': e['tipo'], 'id': e['uid'], 'at': e['at']}
-      ],
+      'eliminati': eliminati,
     };
-    return jsonEncode({'dati': dati});
   }
 
-  /// Applica il documento unito restituito dal sito. [inizio] è quando è partita la sincronizzazione:
+  /// Applica il documento unito di tutti i dispositivi. [inizio] è quando è partita la sincronizzazione:
   /// ciò che sul telefono è stato modificato o eliminato DOPO non viene toccato (partirà al giro dopo).
   /// Restituisce true se è rimasto qualcosa da rimandare.
-  Future<bool> applicaDalSito(String risposta, int inizio) async {
-    final radice = jsonDecode(risposta);
-    final Map d = (radice is Map && radice['dati'] is Map) ? radice['dati'] as Map : (radice as Map);
+  Future<bool> applica(Map d, int inizio) async {
     String s(Object? v) => v == null ? '' : '$v';
     double n(Object? v) => v is num ? v.toDouble() : (double.tryParse('$v') ?? 0);
     int i(Object? v) => v is num ? v.toInt() : (int.tryParse('$v') ?? 0);
@@ -527,7 +534,7 @@ class Archivio extends ChangeNotifier {
         }
       }
 
-      // progetti (sul sito si chiamano «siti»)
+      // progetti (nel documento si chiamano «siti», come nel plugin di una volta)
       final locProgetti = {for (final r in await t.query('progetti')) s(r['uid']): Progetto.daRiga(r)};
       final idProgetto = <String, int>{};
       for (final jc in clientiR) {
@@ -607,7 +614,7 @@ class Archivio extends ChangeNotifier {
         }
       }
 
-      // record che sul sito non ci sono più (e che qui non sono stati toccati dopo l'invio)
+      // record che nell'unione non ci sono più (eliminati altrove) (e che qui non sono stati toccati dopo l'invio)
       for (final r in await t.query('acconti')) {
         final a = Acconto.daRiga(r);
         if (!uidAccontiRemoti.contains(a.uid) && a.updatedAt <= inizio) {
@@ -632,8 +639,12 @@ class Archivio extends ChangeNotifier {
       // progetti che puntano a un segnalatore che non c'è più
       await t.execute("UPDATE progetti SET segnalatoreId = 0, presentatore = '', presentatoreTel = '' "
           'WHERE segnalatoreId <> 0 AND segnalatoreId NOT IN (SELECT id FROM segnalatori)');
-      // le tracce già inviate le conserva il sito
+      // le tracce sono quelle unite di tutti i dispositivi, più quelle nate qui durante il giro
       await t.delete('eliminati', where: 'at <= ?', whereArgs: [inizio]);
+      for (final e in lista(d['eliminati'])) {
+        if (s(e['id']).trim().isEmpty) continue;
+        await t.insert('eliminati', {'tipo': s(e['tipo']), 'uid': s(e['id']), 'at': i(e['at'])});
+      }
     });
     await ricarica();
     return daRimandare;

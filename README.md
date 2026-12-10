@@ -55,8 +55,8 @@ I tuoi dati sempre recuperabili.
 </td>
 <td width="50%" valign="top">
 
-### 🔄&nbsp; Sincronizzazione col sito
-Facoltativa, con la pagina Acconti del tuo sito.
+### 🔄&nbsp; Google Drive
+Facoltativo: dati uguali su telefoni e computer.
 
 </td>
 </tr>
@@ -81,7 +81,7 @@ Facoltativa, con la pagina Acconti del tuo sito.
 
 ## 🔒 I tuoi dati
 
-- **Privacy:** i dati restano sul telefono; con la sincronizzazione vanno solo al sito che scegli tu. Le statistiche anonime (una volta al giorno: nome, versione, sistema e un codice casuale) partono solo se dici sì nel benvenuto o in Informazioni.
+- **Privacy:** i dati restano sul telefono; con Google Drive collegato vanno solo nel tuo Drive (in una cartella creata dall'app o nello spazio nascosto riservato alle app), e l'app non vede gli altri tuoi file. Le statistiche anonime (una volta al giorno: nome, versione, sistema e un codice casuale) partono solo se dici sì nel benvenuto o in Informazioni.
 
 Nessuna pubblicità, nessun account da creare, nessun abbonamento: tutte le funzioni sono gratis, per tutti.
 

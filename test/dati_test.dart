@@ -80,7 +80,7 @@ void main() {
 
   test('il sito riempie un telefono vuoto e i conti tornano', () async {
     final a = await nuovo();
-    final rimandare = await a.applicaDalSito(jsonEncode({'ok': true, 'dati': esempio()}), adesso());
+    final rimandare = await a.applica(esempio(), adesso());
     expect(rimandare, isFalse);
     expect(a.clienti.length, 1);
     final c = a.clienti.single;
@@ -94,21 +94,21 @@ void main() {
 
   test('modifiche locali più nuove non vengono sovrascritte e si rimandano', () async {
     final a = await nuovo();
-    await a.applicaDalSito(jsonEncode({'dati': esempio()}), adesso());
+    await a.applica(esempio(), adesso());
     final inizio = adesso();
     await Future<void>.delayed(const Duration(milliseconds: 5));
     await a.salvaCliente(a.clienti.single.cliente.copia(nome: 'Mario Rossi Srl')); // dopo l'invio
-    final rimandare = await a.applicaDalSito(jsonEncode({'dati': esempio()}), inizio);
+    final rimandare = await a.applica(esempio(), inizio);
     expect(rimandare, isTrue);
     expect(a.clienti.single.cliente.nome, 'Mario Rossi Srl');
   });
 
   test('eliminazioni: traccia per il sito, cascata locale, sparizione dal sito', () async {
     final a = await nuovo();
-    await a.applicaDalSito(jsonEncode({'dati': esempio()}), adesso());
+    await a.applica(esempio(), adesso());
     final acc = a.clienti.single.progetti.single.acconti.first;
     await a.eliminaAcconto(acc);
-    final doc = jsonDecode(await a.documentoPerSito())['dati'];
+    final doc = a.documento(await a.tracce());
     expect((doc['eliminati'] as List).single['id'], acc.uid);
     await a.eliminaCliente(a.clienti.single.cliente);
     expect(await a.db.query('acconti'), isEmpty);
@@ -116,16 +116,16 @@ void main() {
 
     // un cliente che sul sito non c'è più sparisce anche qui
     final b = await nuovo();
-    await b.applicaDalSito(jsonEncode({'dati': esempio()}), adesso());
+    await b.applica(esempio(), adesso());
     await Future<void>.delayed(const Duration(milliseconds: 5));
-    await b.applicaDalSito(jsonEncode({'dati': {'clienti': [], 'segnalatori': [], 'eliminati': []}}), adesso());
+    await b.applica({'clienti': [], 'segnalatori': [], 'eliminati': []}, adesso());
     expect(b.clienti, isEmpty);
     expect(b.segnalatori, isEmpty);
   });
 
   test('backup JSON: esporta e reimporta senza perdere niente', () async {
     final a = await nuovo();
-    await a.applicaDalSito(jsonEncode({'dati': esempio()}), adesso());
+    await a.applica(esempio(), adesso());
     final json = a.esportaBackup();
     final b = await nuovo();
     expect(await b.importaBackup(json), 1);
@@ -203,7 +203,7 @@ void main() {
     final acconti = [for (final s in siti) ...(s['acconti'] as List).cast<Map>()];
     double num_(Object? v) => v is num ? v.toDouble() : double.parse('$v');
     final a = await nuovo();
-    await a.applicaDalSito(jsonEncode({'dati': d}), adesso());
+    await a.applica(d, adesso());
     expect(a.clienti.length, clienti.length);
     expect(a.clienti.fold<int>(0, (s, c) => s + c.progetti.length), siti.length);
     expect(a.clienti.fold<int>(0, (s, c) => s + c.progetti.fold<int>(0, (x, p) => x + p.acconti.length)), acconti.length);
@@ -213,10 +213,10 @@ void main() {
     expect(a.clienti.fold<double>(0, (s, c) => s + c.totale), closeTo(totale, .001));
     expect(a.clienti.fold<double>(0, (s, c) => s + c.incassato), closeTo(incassato, .001));
     // il documento che partirebbe verso il sito ha gli stessi id
-    final doc = jsonDecode(await a.documentoPerSito())['dati'];
+    final doc = a.documento(await a.tracce());
     expect({for (final c in doc['clienti']) c['id']}, {for (final c in clienti) c['id']});
     // secondo giro con lo stesso documento: nulla cambia, nulla da rimandare
-    final rimandare = await a.applicaDalSito(jsonEncode({'dati': d}), adesso());
+    final rimandare = await a.applica(d, adesso());
     expect(rimandare, isFalse);
     expect(a.clienti.length, clienti.length);
     // backup e reimport

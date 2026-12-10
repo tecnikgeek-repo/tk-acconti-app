@@ -1,6 +1,7 @@
 // tk-acconti per Android e iPhone — TecnikGeek (pietrodefilippis.it)
-// Acconti dei clienti, progetti e segnalatori; si sincronizza con la pagina Acconti del sito.
+// Acconti dei clienti, progetti e segnalatori; si sincronizza con Google Drive su tutti i dispositivi.
 // Copyright (C) 2026 Pietro De Filippis (TecnikGeek) — AGPL-3.0-or-later, vedi COPYING
+import 'dart:async';
 import 'dart:io';
 import 'dart:ui';
 
@@ -14,7 +15,7 @@ import 'app.dart';
 import 'dati/archivio.dart';
 import 'dati/database.dart';
 import 'dati/impostazioni.dart';
-import 'dati/sincronizzazione.dart';
+import 'dati/drive.dart';
 import 'schermate/blocco.dart';
 import 'schermate/home.dart';
 import 'tema.dart';
@@ -45,8 +46,8 @@ Future<void> _inizializza() async {
   await _copiaDiSicurezza();
   archivio = Archivio(await apriDatabase());
   await archivio.ricarica();
-  sincronizzazione = Sincronizzazione(archivio, impostazioni);
-  archivio.onModifica = sincronizzazione.pianifica;
+  archivio.onModifica = regista.fraPoco;
+  if (impostazioni.drive) regista.cambia(sincronizzaDrive);
 }
 
 /// Al primo avvio della versione Flutter copia il database della versione Kotlin (una volta sola):
@@ -128,11 +129,68 @@ class AppAcconti extends StatelessWidget {
                 return const _ErroreAvvio();
               }
               if (s.connectionState != ConnectionState.done) return const SchermataAvvio();
-              return Blocco(child: SchermataHome(crash: crashPrecedente));
+              return _CicloVita(child: Blocco(child: SchermataHome(crash: crashPrecedente)));
             },
           ),
         ),
       );
+}
+
+/// Sincronizza all'apertura, ogni 30 secondi con l'app aperta e quando si torna all'app; prima che il telefono la
+/// fermi manda quello che aspettava.
+class _CicloVita extends StatefulWidget {
+  const _CicloVita({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_CicloVita> createState() => _CicloVitaState();
+}
+
+class _CicloVitaState extends State<_CicloVita> {
+  late final AppLifecycleListener _ascolto;
+  Timer? _giro;
+
+  void _avviaGiro() {
+    _giro?.cancel();
+    _giro = Timer.periodic(const Duration(seconds: 30), (_) => regista.subito());
+  }
+
+  Future<void> _rientro() async {
+    await regista.subito();
+    // a telefono appena acceso Google a volte non dà ancora l'accesso: si riprova dopo pochi secondi
+    if (regista.attiva && regista.esito != 'Tutto OK') {
+      await Future<void>.delayed(const Duration(seconds: 5));
+      await regista.subito();
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _ascolto = AppLifecycleListener(
+      onHide: () {
+        _giro?.cancel();
+        regista.inUscita();
+      },
+      onResume: () {
+        _rientro();
+        _avviaGiro();
+      },
+    );
+    _avviaGiro();
+    _rientro().ignore();
+  }
+
+  @override
+  void dispose() {
+    _giro?.cancel();
+    _ascolto.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
 
 class _ErroreAvvio extends StatelessWidget {

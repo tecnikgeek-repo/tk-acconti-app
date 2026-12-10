@@ -47,11 +47,31 @@ class _SchermataHomeState extends State<SchermataHome> {
       await benvenutoTk(context, righeExtra: const [righeBenvenuto]);
       if (!mounted) return;
       if (widget.crash != null) await _mostraCrash(widget.crash!);
-      sincronizzazione.sincronizzaSeServe();
+      if (impostazioni.sitoTolto && mounted) await _avvisoSito();
       if (mounted) proponiAggiornamento(context, avvisaSeAggiornata: false);
       // invito al caffè: al primo avvio e poi al massimo una volta al mese, mai sopra un'altra finestra
       if (mounted) invitoCaffe(context);
     });
+  }
+
+  /// Una volta sola, a chi sincronizzava col sito: ora si usa Google Drive.
+  Future<void> _avvisoSito() async {
+    impostazioni.avvisoSitoVisto();
+    final vai = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: const Text('Ora la sincronizzazione passa da Google Drive'),
+        content: const Text('La sincronizzazione col sito non c\'è più: i tuoi dati sono tutti qui sul telefono. '
+            'Per averli uguali su tutti i telefoni e i computer collega Google Drive dalle Impostazioni.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Più tardi')),
+          FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('Collega ora')),
+        ],
+      ),
+    );
+    if (vai == true && mounted) {
+      await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const SchermataImpostazioni()));
+    }
   }
 
   Future<void> _mostraCrash(String testo) => showDialog<void>(
@@ -148,12 +168,12 @@ class _SchermataHomeState extends State<SchermataHome> {
                 child: RefreshIndicator(
                   color: accento,
                   onRefresh: () async {
-                    if (!sincronizzazione.configurata) {
-                      avviso(context, 'Per allineare col sito imposta indirizzo e password in Impostazioni');
+                    if (!regista.attiva) {
+                      avviso(context, 'Per avere i dati su tutti i dispositivi collega Google Drive in Impostazioni');
                       return;
                     }
-                    final esito = await sincronizzazione.sincronizza();
-                    if (context.mounted) avviso(context, esito);
+                    await regista.subito();
+                    if (context.mounted) avviso(context, regista.esito == 'Tutto OK' ? 'Sincronizzato' : regista.esito);
                   },
                   child: ListView(
                     padding: EdgeInsets.fromLTRB(14, 14, 14, 100 + MediaQuery.of(context).padding.bottom),
@@ -339,28 +359,27 @@ class _RigaCliente extends StatelessWidget {
   }
 }
 
-/// Riga in più del benvenuto: cosa va in rete con la sincronizzazione (solo verso il sito scelto dall'utente).
-const righeBenvenuto = 'La **sincronizzazione** è facoltativa: se la attivi nelle Impostazioni, clienti, progetti '
-    'e acconti vanno solo al **tuo sito** (pagina Acconti), con la password che scegli tu.';
+/// Riga in più del benvenuto: cosa va in rete con la sincronizzazione (solo nel Google Drive dell'utente).
+const righeBenvenuto = '**Google Drive** è facoltativo: se lo colleghi nelle Impostazioni, clienti, progetti '
+    'e acconti vanno solo nel **tuo Drive**, e l\'app non vede gli altri tuoi file.';
 
 /// Nota sotto «I tuoi dati» in Informazioni.
-const notaDati = 'Restano su questo telefono; con la sincronizzazione anche sul tuo sito.';
+const notaDati = 'Restano su questo telefono; con Google Drive collegato anche nel tuo Drive.';
 
 /// Schede dati di Informazioni: quanti clienti, progetti, acconti e segnalatori, quanto c'è da incassare,
-/// a che sito si sincronizza.
+/// con che account Google si sincronizza.
 List<(String, String)> datiInformazioni() {
   final clienti = archivio.clienti;
   final progetti = clienti.fold<int>(0, (s, c) => s + c.progetti.length);
   final acconti = clienti.fold<int>(0, (s, c) => s + c.progetti.fold<int>(0, (t, p) => t + p.acconti.length));
   final totale = clienti.fold<double>(0, (s, c) => s + c.totale);
   final incassato = clienti.fold<double>(0, (s, c) => s + c.incassato);
-  final sito = impostazioni.sito.replaceFirst(RegExp(r'^https?://'), '');
   return [
     ('Clienti', '${clienti.length}'),
     ('Progetti', '$progetti'),
     ('Acconti', '$acconti'),
     ('Segnalatori', '${archivio.segnalatori.length}'),
     ('Da incassare', euro((totale - incassato).clamp(0, double.infinity))),
-    ('Sincronizzazione', sito.isEmpty ? 'spenta' : sito),
+    ('Google Drive', impostazioni.drive ? (impostazioni.driveAccount.isEmpty ? 'collegato' : impostazioni.driveAccount) : 'non collegato'),
   ];
 }

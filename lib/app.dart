@@ -1,8 +1,10 @@
 // Oggetti condivisi dell'app, creati in main.dart all'avvio.
 import 'dati/archivio.dart';
 import 'dati/impostazioni.dart';
-import 'dati/sincronizzazione.dart';
+import 'dati/sincro_drive.dart';
 
 late Archivio archivio;
 late Impostazioni impostazioni;
-late Sincronizzazione sincronizzazione;
+
+/// Sincronizzazione con Google Drive (attiva solo se collegata).
+final regista = Regista(null);
